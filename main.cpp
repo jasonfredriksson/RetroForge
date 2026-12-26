@@ -67,7 +67,9 @@ void HandleMenuSelection() {
 
 // ── main ──────────────────────────────────────────────────────────────────────
 int main() {
+    SetConfigFlags(FLAG_WINDOW_RESIZABLE);
     InitWindow(WINDOW_WIDTH, WINDOW_HEIGHT, WINDOW_TITLE);
+    SetWindowMinSize(960, 540);
     SetExitKey(KEY_NULL);
 
     // Font
@@ -314,6 +316,12 @@ int main() {
         // ── Render ────────────────────────────────────────────────────────
         BeginTextureMode(target);
             DrawDashboard();
+            // Draw overlays into the same 1280x720 canvas so they scale with
+            // fullscreen and window resize instead of staying in screen pixels.
+            DrawColorMenu();
+            DrawWidgetMenu();
+            DrawOnboarding();
+            DrawTerminal();
         EndTextureMode();
 
         BeginDrawing();
@@ -330,13 +338,6 @@ int main() {
                 DrawTexturePro(target.texture, src, dst, {0, 0}, 0.f, WHITE);
             }
             EndShaderMode();
-
-            // Overlays drawn AFTER shader - no CRT tint applied to them
-            DrawColorMenu();
-            DrawWidgetMenu();
-            DrawOnboarding();
-            DrawTerminal();
-
         EndDrawing();
     }
 
