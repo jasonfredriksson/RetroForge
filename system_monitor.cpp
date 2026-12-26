@@ -301,6 +301,7 @@ std::vector<DiskInfo> GetAllDrives() {
 
         DiskInfo d;
         d.letter = 'A' + i;
+        d.mountPoint = root;
         d.ready  = false;
         d.totalGB = d.usedGB = 0;
         d.usedPct = 0.f;
