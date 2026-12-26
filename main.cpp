@@ -154,15 +154,25 @@ int main() {
                 if (IsKeyPressed(KEY_ENTER) && !t.input.empty()) {
                     if (t.input.size() >= 3 && t.input.substr(0, 3) == "cd ") {
                         std::string dir   = t.input.substr(3);
+#ifdef _WIN32
                         std::string probe = "cd /d \"" + t.cwd + "\" && cd \"" + dir + "\" && cd";
                         FILE* p = _popen(probe.c_str(), "r");
+#else
+                        std::string probe = "cd \"" + t.cwd + "\" && cd \"" + dir + "\" && pwd";
+                        FILE* p = popen(probe.c_str(), "r");
+#endif
                         if (p) {
                             char buf[512] = {};
-                            fgets(buf, sizeof(buf), p);
+                            if (fgets(buf, sizeof(buf), p)) {
+                                std::string nd(buf);
+                                while (!nd.empty() && (nd.back()=='\n'||nd.back()=='\r')) nd.pop_back();
+                                if (!nd.empty()) t.cwd = nd;
+                            }
+#ifdef _WIN32
                             _pclose(p);
-                            std::string nd(buf);
-                            while (!nd.empty() && (nd.back()=='\n'||nd.back()=='\r')) nd.pop_back();
-                            if (!nd.empty()) t.cwd = nd;
+#else
+                            pclose(p);
+#endif
                         }
                         t.output.push_back("> " + t.cwd + " $ " + t.input);
                     } else {
