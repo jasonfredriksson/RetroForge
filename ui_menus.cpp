@@ -49,7 +49,7 @@ void DrawOnboarding() {
         for (int i = 0; i < THEME_COUNT; i++) {
             bool sel = (i == selectedTheme);
             if (sel) DrawRectangle(BX + 4, ty - 4, BW - 8, 42, {35, 35, 35, 255});
-            if (sel && fmod(menuBlinkTimer, 1.f) < 0.5f)
+            if (sel)
                 DrawText(">", BX + 14, ty + 8, 18, CU);
             DrawText(THEME_NAMES[i], BX + 40, ty + 6, 20, PALETTES[i].primary);
             DrawRectangle(BX + 490, ty + 4, 28, 28, PALETTES[i].primary);
@@ -73,32 +73,32 @@ void DrawColorMenu() {
     const int MX = WINDOW_WIDTH / 2 - MW / 2;
     const int MY = WINDOW_HEIGHT / 2 - MH / 2;
 
-    const Color BD = {200, 200, 200, 255};
-    const Color TT = {255, 255, 255, 255};
-    const Color TX = {180, 180, 180, 255};
-    const Color CU = {255, 255, 100, 255};
+    const Color BD = GREEN_PHOSPHOR;
+    const Color TT = GREEN_PHOSPHOR;
+    const Color TX = DIM_GREEN;
+    const Color CU = CYAN_HIGHLIGHT;
 
-    DrawRectangle(MX, MY, MW, MH, {10, 10, 10, 255});
+    DrawRectangle(MX, MY, MW, MH, COLOR_BLACK);
     DrawRectangleLines(MX, MY, MW, MH, BD);
     DrawText("COLOR THEME SELECTOR", MX + 140, MY + 18, 24, TT);
-    DrawLine(MX + 10, MY + 52, MX + MW - 10, MY + 52, {70, 70, 70, 255});
+    DrawLine(MX + 10, MY + 52, MX + MW - 10, MY + 52, DIM_GREEN);
     DrawText("UP/DOWN navigate   ENTER apply   ESC cancel", MX + 80, MY + MH - 28, 14, TX);
 
     int ty = MY + 66;
     for (int i = 0; i < THEME_COUNT; i++) {
         bool sel = (i == selectedTheme);
-        if (sel) DrawRectangle(MX + 4, ty - 4, MW - 8, 42, {38, 38, 38, 255});
-        if (sel && fmod(menuBlinkTimer, 1.f) < 0.5f)
+        if (sel) DrawRectangle(MX + 4, ty - 4, MW - 8, 42, ColorAlpha(GREEN_PHOSPHOR, 0.12f));
+        if (sel)
             DrawText(">", MX + 14, ty + 8, 18, CU);
         DrawText(THEME_NAMES[i], MX + 40, ty + 6, 20, PALETTES[i].primary);
         DrawRectangle(MX + 370, ty + 4, 28, 28, PALETTES[i].primary);
         DrawRectangle(MX + 406, ty + 4, 28, 28, PALETTES[i].secondary);
         DrawRectangle(MX + 442, ty + 4, 28, 28, PALETTES[i].accent);
-        DrawRectangleLines(MX + 370, ty + 4, 28, 28, BD);
-        DrawRectangleLines(MX + 406, ty + 4, 28, 28, BD);
-        DrawRectangleLines(MX + 442, ty + 4, 28, 28, BD);
+        DrawRectangleLines(MX + 370, ty + 4, 28, 28, DIM_GREEN);
+        DrawRectangleLines(MX + 406, ty + 4, 28, 28, DIM_GREEN);
+        DrawRectangleLines(MX + 442, ty + 4, 28, 28, DIM_GREEN);
         if (i == currentTheme)
-            DrawText("ACTIVE", MX + 490, ty + 10, 14, CU);
+            DrawText("ACTIVE", MX + 490, ty + 10, 14, AMBER_PHOSPHOR);
         ty += 56;
     }
 }
@@ -113,17 +113,17 @@ void DrawWidgetMenu() {
     const int MX = WINDOW_WIDTH / 2 - MW / 2;
     const int MY = WINDOW_HEIGHT / 2 - MH / 2;
 
-    const Color BD = {200, 200, 200, 255};
-    const Color TT = {255, 255, 255, 255};
-    const Color TX = {180, 180, 180, 255};
-    const Color CU = {255, 255, 100, 255};
-    const Color ON = {80,  255,  80, 255};
-    const Color OF = {120, 120, 120, 255};
+    const Color BD = GREEN_PHOSPHOR;
+    const Color TT = GREEN_PHOSPHOR;
+    const Color TX = DIM_GREEN;
+    const Color CU = CYAN_HIGHLIGHT;
+    const Color ON = GREEN_PHOSPHOR;
+    const Color OF = DIM_GREEN;
 
-    DrawRectangle(MX, MY, MW, MH, {10, 10, 10, 255});
+    DrawRectangle(MX, MY, MW, MH, COLOR_BLACK);
     DrawRectangleLines(MX, MY, MW, MH, BD);
     DrawText("WIDGET CUSTOMIZATION", MX + 20, MY + 16, 22, TT);
-    DrawLine(MX + 10, MY + 48, MX + MW - 10, MY + 48, {70, 70, 70, 255});
+    DrawLine(MX + 10, MY + 48, MX + MW - 10, MY + 48, DIM_GREEN);
     DrawText("UP/DOWN navigate   SPACE toggle   ESC close", MX + 20, MY + MH - 28, 13, TX);
 
     bool* ws[WIDGET_COUNT];
@@ -132,11 +132,11 @@ void DrawWidgetMenu() {
     int oy = MY + 56;
     for (int i = 0; i < WIDGET_COUNT; i++) {
         bool sel = (i == selectedWidget);
-        if (sel) DrawRectangle(MX + 4, oy - 2, MW - 8, 32, {38, 38, 38, 255});
-        if (sel && fmod(menuBlinkTimer, 1.f) < 0.5f)
+        if (sel) DrawRectangle(MX + 4, oy - 2, MW - 8, 32, ColorAlpha(GREEN_PHOSPHOR, 0.12f));
+        if (sel)
             DrawText(">", MX + 12, oy + 6, 16, CU);
-        DrawText(WIDGET_NAMES[i], MX + 36, oy + 4, 17, sel ? TT : TX);
-        DrawText(*ws[i] ? "ON" : "OFF", MX + MW - 55, oy + 6, 16, *ws[i] ? ON : OF);
+        DrawText(WIDGET_NAMES[i], MX + 36, oy + 4, 17, sel ? CYAN_HIGHLIGHT : TT);
+        DrawText(*ws[i] ? "[ON]" : "[OFF]", MX + MW - 70, oy + 6, 16, *ws[i] ? ON : OF);
         oy += 36;
     }
 }
