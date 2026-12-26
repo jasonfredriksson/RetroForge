@@ -176,18 +176,74 @@ void GenerateRandomLog() {
 }
 
 // ── Drawing helpers ───────────────────────────────────────────────────────────
+static float ClampPct(float value) {
+    if (value < 0.f) return 0.f;
+    if (value > 100.f) return 100.f;
+    return value;
+}
+
+static float ContrastAgainstBlack(Color c) {
+    auto lin = [](unsigned char v) {
+        float x = v / 255.f;
+        return x <= 0.04045f ? x / 12.92f : powf((x + 0.055f) / 1.055f, 2.4f);
+    };
+    float L = 0.2126f * lin(c.r) + 0.7152f * lin(c.g) + 0.0722f * lin(c.b);
+    return (L + 0.05f) / 0.05f;
+}
+
+// Fade aged log lines, but never below WCAG AA contrast on the black panel.
+static unsigned char ReadableLogAlpha(Color c, float fade) {
+    if (fade > 1.f) fade = 1.f;
+    if (fade < 0.f) fade = 0.f;
+    unsigned char floorA = 255;
+    for (int a = 255; a >= 1; --a) {
+        Color faded = c;
+        faded.r = static_cast<unsigned char>(c.r * a / 255);
+        faded.g = static_cast<unsigned char>(c.g * a / 255);
+        faded.b = static_cast<unsigned char>(c.b * a / 255);
+        if (ContrastAgainstBlack(faded) < 4.5f) break;
+        floorA = static_cast<unsigned char>(a);
+    }
+    unsigned char wanted = static_cast<unsigned char>(255.f * fade);
+    return wanted < floorA ? floorA : wanted;
+}
+
+static std::string Ellipsize(const std::string& text, int fontSize, int maxWidth) {
+    if (maxWidth <= 0) return "";
+    if (MeasureText(text.c_str(), fontSize) <= maxWidth) return text;
+    std::string clipped = text;
+    while (!clipped.empty() && MeasureText((clipped + "...").c_str(), fontSize) > maxWidth)
+        clipped.pop_back();
+    return clipped.empty() ? "..." : clipped + "...";
+}
+
+static std::string DiskLabel(const DiskInfo& drv) {
+    if (!drv.mountPoint.empty()) {
+        if (drv.mountPoint.size() >= 2 && drv.mountPoint[1] == ':')
+            return drv.mountPoint.substr(0, 2);
+        return drv.mountPoint;
+    }
+    char buf[4];
+    snprintf(buf, sizeof(buf), "%c:", drv.letter ? drv.letter : '?');
+    return buf;
+}
+
 void DrawProgressBar(int x, int y, int w, int h, float value, Color barColor) {
+    value = ClampPct(value);
     DrawRectangle(x, y, w, h, COLOR_BLACK);
     DrawRectangleLines(x, y, w, h, DIM_GREEN);
     int fill = static_cast<int>((w - 4) * (value / 100.f));
-    DrawRectangle(x + 2, y + 2, fill, h - 4, barColor);
+    if (fill > 0) DrawRectangle(x + 2, y + 2, fill, h - 4, barColor);
     std::string txt = std::to_string(static_cast<int>(value)) + "%";
     int tw = MeasureText(txt.c_str(), 16);
-    DrawText(txt.c_str(), x + w / 2 - tw / 2, y + h / 2 - 8, 16, COLOR_BLACK);
+    int tx = x + w / 2 - tw / 2;
+    // Keep the label readable on both the empty track and the filled portion.
+    Color txtCol = (fill >= (tx + tw - x)) ? COLOR_BLACK : barColor;
+    DrawText(txt.c_str(), tx, y + h / 2 - 8, 16, txtCol);
 }
 
 void DrawPanel(int x, int y, int w, int h, const char* title) {
-    DrawRectangle(x, y, w, h, ColorAlpha(COLOR_BLACK, 0.6f));
+    DrawRectangle(x, y, w, h, COLOR_BLACK);
     DrawRectangleLines(x, y, w, h, DIM_GREEN);
     if (title && title[0]) {
         int tw = MeasureText(title, 14);
@@ -210,6 +266,8 @@ void DrawMenu() {
     int oY = mY + 56;
     for (int i = 0; i < MENU_COUNT; i++) {
         Color c = (i == selectedOption) ? CYAN_HIGHLIGHT : GREEN_PHOSPHOR;
+        if (i == selectedOption)
+            DrawRectangle(mX + 4, oY - 4, mW - 8, 30, ColorAlpha(GREEN_PHOSPHOR, 0.12f));
         if (i == selectedOption && fmod(menuBlinkTimer, 1.f) < 0.5f)
             DrawText(">", mX + 14, oY + 2, 18, CYAN_HIGHLIGHT);
         DrawText(MENU_OPTIONS[i], mX + 36, oY + 2, 18, c);
@@ -259,17 +317,19 @@ void DrawDashboard() {
     int tw = MeasureText(title, 36);
     DrawText(title, WINDOW_WIDTH / 2 - tw / 2, 10, 36, GREEN_PHOSPHOR);
 
+    const int titleLeft = WINDOW_WIDTH / 2 - tw / 2;
+    const int headerMaxW = titleLeft - (LX + PAD) - 12;
     if (widgets.showComputerName && stats.computerName[0]) {
-        std::string h = "HOST: " + std::string(stats.computerName);
+        std::string h = Ellipsize("HOST: " + std::string(stats.computerName), 14, headerMaxW);
         DrawText(h.c_str(), LX + PAD, 8, 14, DIM_GREEN);
     }
     if (s_hwReady.load()) {
         if (!s_hwInfo.cpuName.empty()) {
-            std::string c = "CPU: " + s_hwInfo.cpuName;
+            std::string c = Ellipsize("CPU: " + s_hwInfo.cpuName, 13, headerMaxW);
             DrawText(c.c_str(), LX + PAD, 24, 13, DIM_GREEN);
         }
         if (!s_hwInfo.gpuName.empty()) {
-            std::string g = "GPU: " + s_hwInfo.gpuName;
+            std::string g = Ellipsize("GPU: " + s_hwInfo.gpuName, 13, headerMaxW);
             DrawText(g.c_str(), LX + PAD, 38, 13, DIM_GREEN);
         }
     } else {
@@ -285,121 +345,126 @@ void DrawDashboard() {
         DrawText(ts.c_str(), WINDOW_WIDTH - tsw - PAD * 2, 20, 16, DIM_GREEN);
     }
 
-    // Left panel - metrics
-    DrawPanel(LX, CT, COLW, CH, "SYSTEM METRICS");
-    int rowH = 38, barX = LX + 110, barW = 280, barH = 22;
-    int detX = barX + barW + 10, rowY = CT + 20;
+    const bool showSystemInfo = (currentMenu == MENU_SYSTEM_INFO);
+    const bool showNetworkView = (currentMenu == MENU_NETWORK_TEST);
 
-    if (widgets.showCPU) {
-        if (stats.useRealData) {
-            Color cpuCol = stats.cpu > 90.f ? YELLOW_ALERT : stats.cpu > 70.f ? AMBER_PHOSPHOR : GREEN_PHOSPHOR;
-            DrawText("CPU", LX + 14, rowY + 2, 18, cpuCol);
-            DrawProgressBar(barX, rowY, barW, barH, stats.cpu, cpuCol);
-        } else {
-            DrawText("CPU", LX + 14, rowY + 2, 18, DIM_GREEN);
-            DrawText("-- enable real monitoring --", barX + 4, rowY + 4, 13, DIM_GREEN);
-        }
-        rowY += rowH;
-    }
-    if (widgets.showRAM) {
-        if (stats.useRealData) {
-            Color ramCol = stats.ram > 90.f ? YELLOW_ALERT : stats.ram > 75.f ? AMBER_PHOSPHOR : GREEN_PHOSPHOR;
-            DrawText("RAM", LX + 14, rowY + 2, 18, ramCol);
-            DrawProgressBar(barX, rowY, barW, barH, stats.ram, ramCol);
-            std::string d = std::to_string(GetUsedRAM_MB()) + "/" + std::to_string(GetTotalRAM_MB()) + " MB";
-            DrawText(d.c_str(), detX, rowY + 4, 14, DIM_GREEN);
-        } else {
-            DrawText("RAM", LX + 14, rowY + 2, 18, DIM_GREEN);
-            DrawText("-- enable real monitoring --", barX + 4, rowY + 4, 13, DIM_GREEN);
-        }
-        rowY += rowH;
-    }
-    if (widgets.showDisk) {
-        static std::vector<DiskInfo> drives;
-        static float driveTimer = 5.f;
-        driveTimer += GetFrameTime();
-        if (driveTimer >= 5.f) { drives = GetAllDrives(); driveTimer = 0.f; }
+    // Left panel - metrics (hidden while System Information occupies the workspace)
+    if (!showSystemInfo) {
+        DrawPanel(LX, CT, COLW, CH, "SYSTEM METRICS");
+        int rowH = 38, barX = LX + 110, barW = 280, barH = 22;
+        int detX = barX + barW + 10, rowY = CT + 20;
+        const int metricsBottom = CT + CH - 8;
 
-        for (const auto& drv : drives) {
-            char label[8]; snprintf(label, sizeof(label), "%c:", drv.letter);
-            DrawText(label, LX + 14, rowY + 2, 18, GREEN_PHOSPHOR);
-            Color dCol = drv.usedPct > 90.f ? YELLOW_ALERT :
-                         drv.usedPct > 70.f ? AMBER_PHOSPHOR : GREEN_PHOSPHOR;
-            DrawProgressBar(barX, rowY, barW, barH, drv.usedPct, dCol);
-            if (drv.ready) {
-                char detail[32];
-                snprintf(detail, sizeof(detail), "%llu/%llu GB", drv.usedGB, drv.totalGB);
-                DrawText(detail, detX, rowY + 4, 14, DIM_GREEN);
+        if (widgets.showCPU) {
+            if (stats.useRealData) {
+                Color cpuCol = stats.cpu > 90.f ? YELLOW_ALERT : stats.cpu > 70.f ? AMBER_PHOSPHOR : GREEN_PHOSPHOR;
+                DrawText("CPU", LX + 14, rowY + 2, 18, cpuCol);
+                DrawProgressBar(barX, rowY, barW, barH, stats.cpu, cpuCol);
+            } else {
+                DrawText("CPU", LX + 14, rowY + 2, 18, DIM_GREEN);
+                DrawText("-- enable real monitoring --", barX + 4, rowY + 4, 13, DIM_GREEN);
             }
             rowY += rowH;
         }
-    }
-
-    bool hasText = widgets.showNetwork || widgets.showProcesses || widgets.showUptime || widgets.showAnomaly;
-    if (hasText && rowY > CT + 20) {
-        DrawLine(LX + 10, rowY, LX + COLW - 10, rowY, DIM_GREEN);
-        rowY += 10;
-    }
-    if (widgets.showNetwork) {
-        char downBuf[32], upBuf[32], netBuf[80];
-        // Auto-scale: show KB/s below 1024, MB/s above
-        if (stats.netDown >= 1024.f)
-            snprintf(downBuf, sizeof(downBuf), "%.2f MB/s", stats.netDown / 1024.f);
-        else
-            snprintf(downBuf, sizeof(downBuf), "%.1f KB/s", stats.netDown);
-        if (stats.netUp >= 1024.f)
-            snprintf(upBuf, sizeof(upBuf), "%.2f MB/s", stats.netUp / 1024.f);
-        else
-            snprintf(upBuf, sizeof(upBuf), "%.1f KB/s", stats.netUp);
-        snprintf(netBuf, sizeof(netBuf), "NET  %s DOWN   %s UP", downBuf, upBuf);
-        Color netCol = (stats.netDown > 512.f || stats.netUp > 512.f) ? AMBER_PHOSPHOR : GREEN_PHOSPHOR;
-        DrawText(netBuf, LX + 14, rowY, 18, netCol);
-        if (!stats.useRealData) {
-            DrawText("[SIM]", LX + COLW - 60, rowY + 2, 12, DIM_GREEN);
+        if (widgets.showRAM) {
+            if (stats.useRealData) {
+                Color ramCol = stats.ram > 90.f ? YELLOW_ALERT : stats.ram > 75.f ? AMBER_PHOSPHOR : GREEN_PHOSPHOR;
+                DrawText("RAM", LX + 14, rowY + 2, 18, ramCol);
+                DrawProgressBar(barX, rowY, barW, barH, stats.ram, ramCol);
+                std::string d = std::to_string(GetUsedRAM_MB()) + "/" + std::to_string(GetTotalRAM_MB()) + " MB";
+                DrawText(d.c_str(), detX, rowY + 4, 14, DIM_GREEN);
+            } else {
+                DrawText("RAM", LX + 14, rowY + 2, 18, DIM_GREEN);
+                DrawText("-- enable real monitoring --", barX + 4, rowY + 4, 13, DIM_GREEN);
+            }
+            rowY += rowH;
         }
-        rowY += rowH;
-    }
-    if (widgets.showProcesses) {
-        std::string s = "PROC  " + std::to_string(stats.processCount) + " running";
-        DrawText(s.c_str(), LX + 14, rowY, 18, GREEN_PHOSPHOR);
-        rowY += rowH;
-    }
-    if (widgets.showUptime) {
-        unsigned long long up = stats.uptimeSeconds;
-        char buf[64];
-        snprintf(buf, sizeof(buf), "UP    %llud %02lluh %02llum", up/86400, (up%86400)/3600, (up%3600)/60);
-        DrawText(buf, LX + 14, rowY, 18, GREEN_PHOSPHOR);
-        rowY += rowH;
-    }
-    if (widgets.showAnomaly) {
-        anomaly.flashTimer += GetFrameTime() * (anomaly.triggered ? 6.f : 2.f);
-        if (anomaly.triggered) {
-            // Red flash when something is wrong
-            Color ac = RED;
-            ac.a = static_cast<unsigned char>(120 + 135 * fabsf(sinf(anomaly.flashTimer)));
-            std::string label = "ANOMALY  " + anomaly.reason;
-            DrawText(label.c_str(), LX + 14, rowY, 18, ac);
-        } else {
-            // Gentle green pulse when all clear
-            Color ac = GREEN_PHOSPHOR;
-            ac.a = static_cast<unsigned char>(160 + 95 * sinf(anomaly.flashTimer));
-            DrawText("ANOMALY  NONE DETECTED", LX + 14, rowY, 18, ac);
-        }
-        rowY += rowH;
-    }
+        if (widgets.showDisk) {
+            static std::vector<DiskInfo> drives;
+            static float driveTimer = 5.f;
+            driveTimer += GetFrameTime();
+            if (driveTimer >= 5.f) { drives = GetAllDrives(); driveTimer = 0.f; }
 
-    // Right panel - log
-    if (widgets.showSystemLog) {
+            for (const auto& drv : drives) {
+                if (rowY + rowH > metricsBottom) break;
+                std::string label = Ellipsize(DiskLabel(drv), 16, 90);
+                DrawText(label.c_str(), LX + 14, rowY + 2, 16, GREEN_PHOSPHOR);
+                Color dCol = drv.usedPct > 90.f ? YELLOW_ALERT :
+                             drv.usedPct > 70.f ? AMBER_PHOSPHOR : GREEN_PHOSPHOR;
+                DrawProgressBar(barX, rowY, barW, barH, drv.usedPct, dCol);
+                if (drv.ready) {
+                    char detail[32];
+                    snprintf(detail, sizeof(detail), "%llu/%llu GB", drv.usedGB, drv.totalGB);
+                    DrawText(detail, detX, rowY + 4, 14, DIM_GREEN);
+                }
+                rowY += rowH;
+            }
+        }
+
+        bool hasText = widgets.showNetwork || widgets.showProcesses || widgets.showUptime || widgets.showAnomaly;
+        if (hasText && rowY > CT + 20) {
+            DrawLine(LX + 10, rowY, LX + COLW - 10, rowY, DIM_GREEN);
+            rowY += 10;
+        }
+        if (widgets.showNetwork) {
+            char downBuf[32], upBuf[32], netBuf[80];
+            // Auto-scale: show KB/s below 1024, MB/s above
+            if (stats.netDown >= 1024.f)
+                snprintf(downBuf, sizeof(downBuf), "%.2f MB/s", stats.netDown / 1024.f);
+            else
+                snprintf(downBuf, sizeof(downBuf), "%.1f KB/s", stats.netDown);
+            if (stats.netUp >= 1024.f)
+                snprintf(upBuf, sizeof(upBuf), "%.2f MB/s", stats.netUp / 1024.f);
+            else
+                snprintf(upBuf, sizeof(upBuf), "%.1f KB/s", stats.netUp);
+            snprintf(netBuf, sizeof(netBuf), "NET  %s DOWN   %s UP", downBuf, upBuf);
+            Color netCol = (stats.netDown > 512.f || stats.netUp > 512.f) ? AMBER_PHOSPHOR : GREEN_PHOSPHOR;
+            DrawText(netBuf, LX + 14, rowY, 18, netCol);
+            // Network throughput is sampled live in both SIM and LIVE modes.
+            rowY += rowH;
+        }
+        if (widgets.showProcesses) {
+            std::string s = "PROC  " + std::to_string(stats.processCount) + " running";
+            DrawText(s.c_str(), LX + 14, rowY, 18, GREEN_PHOSPHOR);
+            rowY += rowH;
+        }
+        if (widgets.showUptime) {
+            unsigned long long up = stats.uptimeSeconds;
+            char buf[64];
+            snprintf(buf, sizeof(buf), "UP    %llud %02lluh %02llum", up/86400, (up%86400)/3600, (up%3600)/60);
+            DrawText(buf, LX + 14, rowY, 18, GREEN_PHOSPHOR);
+            rowY += rowH;
+        }
+        if (widgets.showAnomaly) {
+            anomaly.flashTimer += GetFrameTime() * (anomaly.triggered ? 6.f : 2.f);
+            if (anomaly.triggered) {
+                // Red flash when something is wrong
+                Color ac = RED;
+                ac.a = static_cast<unsigned char>(120 + 135 * fabsf(sinf(anomaly.flashTimer)));
+                std::string label = "ANOMALY  " + anomaly.reason;
+                DrawText(label.c_str(), LX + 14, rowY, 18, ac);
+            } else {
+                // Gentle green pulse when all clear
+                Color ac = GREEN_PHOSPHOR;
+                ac.a = static_cast<unsigned char>(160 + 95 * sinf(anomaly.flashTimer));
+                DrawText("ANOMALY  NONE DETECTED", LX + 14, rowY, 18, ac);
+            }
+            rowY += rowH;
+        }
+    }  // !showSystemInfo
+
+    // Right panel - log (overlay views replace this column)
+    if (widgets.showSystemLog && !showSystemInfo && !showNetworkView) {
         DrawPanel(RX, CT, RW, CH, "SYSTEM LOG");
         int logY = CT + 18, logMax = CT + CH - 10;
         for (int i = (int)logEntries.size() - 1; i >= 0 && logY + 18 < logMax; i--) {
             float age = GetTime() - logEntries[i].time;
-            if (age < 60.f) {
-                Color c = logEntries[i].color;
-                c.a = static_cast<unsigned char>(255 * (1.f - age / 60.f));
-                DrawText(logEntries[i].message.c_str(), RX + 10, logY, 14, c);
-                logY += 18;
-            }
+            Color c = logEntries[i].color;
+            float fade = 1.f - age / 90.f;
+            c.a = ReadableLogAlpha(c, fade);
+            std::string line = Ellipsize(logEntries[i].message, 14, RW - 20);
+            DrawText(line.c_str(), RX + 10, logY, 14, c);
+            logY += 18;
         }
     }
 
@@ -423,8 +488,11 @@ void DrawDashboard() {
         DrawText(mode, WINDOW_WIDTH / 2 - mw / 2, WINDOW_HEIGHT - BOT + 8, 14, DIM_GREEN);
     }
 
-    int tnw = MeasureText(THEME_NAMES[currentTheme], 14);
-    DrawText(THEME_NAMES[currentTheme], WINDOW_WIDTH - tnw - PAD, WINDOW_HEIGHT - BOT + 8, 14, DIM_GREEN);
+    const char* rightHint = THEME_NAMES[currentTheme];
+    if (showNetworkView) rightHint = "ENTER: test   S: save   ESC: back";
+    else if (showSystemInfo) rightHint = "ESC: back";
+    int tnw = MeasureText(rightHint, 14);
+    DrawText(rightHint, WINDOW_WIDTH - tnw - PAD, WINDOW_HEIGHT - BOT + 8, 14, DIM_GREEN);
 
     // View overlays (replace right panel / full area when active)
     if (currentMenu == MENU_NETWORK_TEST) {
@@ -660,7 +728,7 @@ void DrawSystemInfo() {
 
     // OS version from HardwareInfo (fetched via wmic on background thread)
     if (s_hwReady.load() && !s_hwInfo.osVersion.empty()) {
-        std::string osLine = "Windows:   " + s_hwInfo.osVersion;
+        std::string osLine = Ellipsize("OS:        " + s_hwInfo.osVersion, FS, HALF - 28);
         DrawText(osLine.c_str(), LX + 14, y, FS, GREEN_PHOSPHOR); y += LH;
     }
 
@@ -723,9 +791,10 @@ void DrawSystemInfo() {
 
     for (const auto& drv : siDrives) {
         if (y + LH * 2 + 16 > CB) break;
-        char drvBuf[64];
-        snprintf(drvBuf, sizeof(drvBuf), "%c:  %llu / %llu GB",
-                 drv.letter, drv.usedGB, drv.totalGB);
+        char drvBuf[96];
+        std::string diskName = DiskLabel(drv);
+        snprintf(drvBuf, sizeof(drvBuf), "%s  %llu / %llu GB",
+                 diskName.c_str(), drv.usedGB, drv.totalGB);
         Color dCol = drv.usedPct > 90.f ? YELLOW_ALERT :
                      drv.usedPct > 70.f ? AMBER_PHOSPHOR : GREEN_PHOSPHOR;
         DrawText(drvBuf, RX + 14, y, FS, dCol); y += LH;
@@ -739,6 +808,5 @@ void DrawSystemInfo() {
     }
     y += 8;
 
-    // Bottom hint
-    DrawText("ESC  return to dashboard", LX + 14, CB - 2, 12, DIM_GREEN);
+    DrawText("ESC  return to dashboard", LX + 14, CT + CH - 22, 12, DIM_GREEN);
 }

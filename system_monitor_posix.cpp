@@ -165,6 +165,15 @@ unsigned long long GetTotalRAM_MB() {
 }
 
 unsigned long long GetUsedRAM_MB() {
+    // Match GetRealRAMUsage(): MemAvailable is the usable free estimate.
+    std::ifstream f("/proc/meminfo");
+    unsigned long long total = 0, avail = 0;
+    std::string line;
+    while (std::getline(f, line)) {
+        if (line.rfind("MemTotal:", 0) == 0)     sscanf(line.c_str(), "MemTotal: %llu", &total);
+        if (line.rfind("MemAvailable:", 0) == 0) sscanf(line.c_str(), "MemAvailable: %llu", &avail);
+    }
+    if (total > 0) return (total - avail) / 1024;
     struct sysinfo si; sysinfo(&si);
     return (unsigned long long)(si.totalram - si.freeram - si.bufferram) * si.mem_unit / (1024*1024);
 }

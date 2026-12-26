@@ -20,6 +20,7 @@
   #include <netdb.h>
   #include <unistd.h>
   #include <arpa/inet.h>
+  #include <cstring>
   #ifdef __APPLE__
     #include <sys/time.h>
   #endif

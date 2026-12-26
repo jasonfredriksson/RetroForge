@@ -6,6 +6,15 @@
 #include <cmath>
 #include <string>
 
+static std::string EllipsizeTerm(const std::string& text, int fontSize, int maxWidth) {
+    if (maxWidth <= 0) return "";
+    if (MeasureText(text.c_str(), fontSize) <= maxWidth) return text;
+    std::string clipped = text;
+    while (!clipped.empty() && MeasureText((clipped + "...").c_str(), fontSize) > maxWidth)
+        clipped.pop_back();
+    return clipped.empty() ? "..." : clipped + "...";
+}
+
 bool showTerminal = false;
 int  activeTab    = 0;
 int  tabCount     = 1;
@@ -119,13 +128,17 @@ void DrawTerminal() {
         }
     }
 
-    // Hint on right side of tab bar
-    DrawText("Ctrl+T: new  Ctrl+W: close  Ctrl+Tab: switch  ESC: hide",
-             TX + tabCount * (TAB_W + 2) + 10, TY + 8, 11, DIM_GREEN);
+    const int tabsRight = TX + tabCount * (TAB_W + 2) + 8;
+    const int cwdMaxW = 220;
+    std::string cwdLabel = EllipsizeTerm(t.cwd, 12, cwdMaxW);
+    int cwdW = MeasureText(cwdLabel.c_str(), 12);
+    int cwdX = TX + TW - cwdW - 8;
+    DrawText(cwdLabel.c_str(), cwdX, TY + 8, 12, DIM_GREEN);
 
-    // CWD on far right
-    int cwdW = MeasureText(t.cwd.c_str(), 12);
-    DrawText(t.cwd.c_str(), TX + TW - cwdW - 8, TY + 8, 12, DIM_GREEN);
+    const char* hint = "Ctrl+T: new  Ctrl+W: close  Ctrl+Tab: switch  ESC: hide";
+    int hintW = MeasureText(hint, 11);
+    if (tabsRight + hintW + 12 < cwdX)
+        DrawText(hint, tabsRight, TY + 8, 11, DIM_GREEN);
 
     // ── Output area ───────────────────────────────────────────────────────────
     int lineH    = 16;
@@ -141,7 +154,8 @@ void DrawTerminal() {
             c = YELLOW_ALERT;
         else if (i < 2)
             c = DIM_GREEN;
-        DrawText(t.output[i].c_str(), TX + 8, outY, 14, c);
+        std::string line = EllipsizeTerm(t.output[i], 14, TW - 16);
+        DrawText(line.c_str(), TX + 8, outY, 14, c);
         outY += lineH;
     }
 
@@ -150,12 +164,14 @@ void DrawTerminal() {
     DrawRectangle(TX, inputY, TW, INPUT_H, {15, 15, 15, 255});
     DrawLine(TX, inputY, TX + TW, inputY, DIM_GREEN);
     std::string prompt = t.cwd + " $ " + t.input;
-    DrawText(prompt.c_str(), TX + 8, inputY + 8, 16, GREEN_PHOSPHOR);
+    std::string visiblePrompt = EllipsizeTerm(prompt, 16, TW - 28);
+    DrawText(visiblePrompt.c_str(), TX + 8, inputY + 8, 16, GREEN_PHOSPHOR);
 
     // Blinking cursor
     termCursorBlink += GetFrameTime() * 2.f;
     if (fmod(termCursorBlink, 1.f) < 0.5f) {
-        int cx = TX + 8 + MeasureText(prompt.c_str(), 16);
+        int cx = TX + 8 + MeasureText(visiblePrompt.c_str(), 16);
+        if (cx > TX + TW - 18) cx = TX + TW - 18;
         DrawRectangle(cx, inputY + 6, 10, 20, GREEN_PHOSPHOR);
     }
 }

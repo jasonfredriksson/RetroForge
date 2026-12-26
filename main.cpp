@@ -67,7 +67,9 @@ void HandleMenuSelection() {
 
 // ── main ──────────────────────────────────────────────────────────────────────
 int main() {
+    SetConfigFlags(FLAG_WINDOW_RESIZABLE);
     InitWindow(WINDOW_WIDTH, WINDOW_HEIGHT, WINDOW_TITLE);
+    SetWindowMinSize(960, 540);
     SetExitKey(KEY_NULL);
 
     // Font
@@ -154,15 +156,25 @@ int main() {
                 if (IsKeyPressed(KEY_ENTER) && !t.input.empty()) {
                     if (t.input.size() >= 3 && t.input.substr(0, 3) == "cd ") {
                         std::string dir   = t.input.substr(3);
+#ifdef _WIN32
                         std::string probe = "cd /d \"" + t.cwd + "\" && cd \"" + dir + "\" && cd";
                         FILE* p = _popen(probe.c_str(), "r");
+#else
+                        std::string probe = "cd \"" + t.cwd + "\" && cd \"" + dir + "\" && pwd";
+                        FILE* p = popen(probe.c_str(), "r");
+#endif
                         if (p) {
                             char buf[512] = {};
-                            fgets(buf, sizeof(buf), p);
+                            if (fgets(buf, sizeof(buf), p)) {
+                                std::string nd(buf);
+                                while (!nd.empty() && (nd.back()=='\n'||nd.back()=='\r')) nd.pop_back();
+                                if (!nd.empty()) t.cwd = nd;
+                            }
+#ifdef _WIN32
                             _pclose(p);
-                            std::string nd(buf);
-                            while (!nd.empty() && (nd.back()=='\n'||nd.back()=='\r')) nd.pop_back();
-                            if (!nd.empty()) t.cwd = nd;
+#else
+                            pclose(p);
+#endif
                         }
                         t.output.push_back("> " + t.cwd + " $ " + t.input);
                     } else {
@@ -304,6 +316,12 @@ int main() {
         // ── Render ────────────────────────────────────────────────────────
         BeginTextureMode(target);
             DrawDashboard();
+            // Draw overlays into the same 1280x720 canvas so they scale with
+            // fullscreen and window resize instead of staying in screen pixels.
+            DrawColorMenu();
+            DrawWidgetMenu();
+            DrawOnboarding();
+            DrawTerminal();
         EndTextureMode();
 
         BeginDrawing();
@@ -320,13 +338,6 @@ int main() {
                 DrawTexturePro(target.texture, src, dst, {0, 0}, 0.f, WHITE);
             }
             EndShaderMode();
-
-            // Overlays drawn AFTER shader - no CRT tint applied to them
-            DrawColorMenu();
-            DrawWidgetMenu();
-            DrawOnboarding();
-            DrawTerminal();
-
         EndDrawing();
     }
 
