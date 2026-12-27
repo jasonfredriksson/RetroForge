@@ -159,6 +159,7 @@ This is a native desktop app, so the suite is C++ unit tests plus a hidden-windo
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 ctest --test-dir build --output-on-failure -R unit
+ctest --test-dir build --output-on-failure -R docs
 xvfb-run -a ./build/RetroForge --smoke --frames 60 --require-vga   # Linux without a display
 ```
 
@@ -188,7 +189,9 @@ RetroForge/
 ├── theme.cpp / .h            # Color themes
 ├── app_cli.cpp / .h          # Command-line flags
 ├── tests/test_main.cpp       # Unit tests
+├── tests/check_readme.cmake  # README image and caption check
 ├── docs/TESTING.md           # Test strategy
+├── screenshots/              # README gallery captures
 ├── CMakeLists.txt
 └── resources/
     ├── shaders/crt.fsh
