@@ -41,8 +41,10 @@ GitHub-hosted Linux runners have no physical display:
 xvfb-run -a ./build/RetroForge --smoke --frames 60
 ```
 
-Windows runners can create a hidden desktop window, so the same binary
-flag is enough:
+GitHub-hosted Windows runners have no GPU, and the inbox `opengl32.dll`
+only exposes OpenGL 1.1. CI copies Mesa's llvmpipe `opengl32.dll` next to
+`RetroForge.exe` so the same hidden-window smoke test can create a GL 3.3
+context:
 
 ```cmd
 .\build\Release\RetroForge.exe --smoke --frames 60

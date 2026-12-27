@@ -161,7 +161,7 @@ ctest --test-dir build --output-on-failure -R unit
 xvfb-run -a ./build/RetroForge --smoke --frames 60   # Linux without a display
 ```
 
-GitHub Actions builds and tests Windows and Linux on every push and pull request.
+GitHub Actions builds and tests Windows and Linux on every push and pull request. Windows CI uses Mesa llvmpipe because hosted runners have no GPU.
 
 ---
 
