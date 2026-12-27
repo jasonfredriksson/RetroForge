@@ -23,4 +23,5 @@ extern bool               speedTestHasSaved;
 extern float              speedTestProgress;  // 0..1 during download
 
 void StartSpeedTest();
+void PollSpeedTest();
 void SaveSpeedTestResult();

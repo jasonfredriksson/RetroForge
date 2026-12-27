@@ -11,6 +11,7 @@
 #pragma comment(lib, "iphlpapi.lib")
 
 #include "system_monitor.h"
+#include <vector>
 
 // Windows system monitoring handles
 static PDH_HQUERY cpuQuery;
@@ -152,12 +153,19 @@ unsigned long long GetUsedDisk_GB() {
 }
 
 int GetProcessCount() {
-    DWORD processes[1024], bytesNeeded, processCount;
-    if (EnumProcesses(processes, sizeof(processes), &bytesNeeded)) {
-        processCount = bytesNeeded / sizeof(DWORD);
-        return static_cast<int>(processCount);
+    DWORD bytesNeeded = 0;
+    DWORD capacity = 4096;
+    std::vector<DWORD> processes(capacity);
+    for (int attempt = 0; attempt < 4; attempt++) {
+        if (!EnumProcesses(processes.data(), capacity * sizeof(DWORD), &bytesNeeded))
+            return 0;
+        DWORD count = bytesNeeded / sizeof(DWORD);
+        if (count < capacity)
+            return static_cast<int>(count);
+        capacity *= 2;
+        processes.resize(capacity);
     }
-    return 0;
+    return static_cast<int>(bytesNeeded / sizeof(DWORD));
 }
 
 unsigned long long GetSystemUptimeSeconds() {

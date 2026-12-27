@@ -7,6 +7,8 @@
 #include "system_monitor.h"
 #include "speedtest.h"
 #include "stress_test.h"
+#include "resources.h"
+#include "app_cli.h"
 #include <string>
 #include <cstdio>
 
@@ -66,16 +68,26 @@ void HandleMenuSelection() {
 }
 
 // ── main ──────────────────────────────────────────────────────────────────────
-int main() {
-    SetConfigFlags(FLAG_WINDOW_RESIZABLE);
+int main(int argc, char** argv) {
+    AppCli cli = ParseAppCli(argc, argv);
+    if (cli.help) {
+        PrintAppHelp();
+        return 0;
+    }
+
+    unsigned int flags = FLAG_WINDOW_RESIZABLE;
+    if (cli.smoke) flags |= FLAG_WINDOW_HIDDEN;
+    SetConfigFlags(flags);
     InitWindow(WINDOW_WIDTH, WINDOW_HEIGHT, WINDOW_TITLE);
+    if (!IsWindowReady()) {
+        std::fprintf(stderr, "RetroForge: failed to create a window\n");
+        return 1;
+    }
     SetWindowMinSize(960, 540);
     SetExitKey(KEY_NULL);
+    if (cli.smoke) SetTargetFPS(60);
 
-    // Font
-    retroFont = LoadFont("resources/fonts/VGA.ttf");
-    hasCustomFont = (retroFont.texture.id > 0);
-    if (!hasCustomFont) retroFont = GetFontDefault();
+    LoadRetroFont();
 
     // Config (sets isFirstRun, currentTheme, widget states)
     LoadConfig();
@@ -84,29 +96,39 @@ int main() {
     InitializeStats();
     InitializeSystemMonitoring();
 
-    // Onboarding on first run
-    if (isFirstRun) {
+    if (cli.smoke || cli.live) {
+        stats.useRealData = true;
+        currentMenu = MENU_REAL_MONITORING;
+        showOnboarding = false;
+        isFirstRun = false;
+        stats.targetCpu  = GetRealCPUUsage();
+        stats.targetRam  = GetRealRAMUsage();
+        stats.targetDisk = GetRealDiskUsage();
+        stats.processCount  = GetProcessCount();
+        stats.uptimeSeconds = GetSystemUptimeSeconds();
+    } else if (isFirstRun) {
         showOnboarding = true;
         onboardingStep = 0;
         selectedTheme  = THEME_GREEN_PHOSPHOR;
     }
 
-    // Shader
-    const char* appDir = GetApplicationDirectory();
-    std::string shaderPath = std::string(appDir) + "resources/shaders/crt.fsh";
-    Shader crtShader = LoadShader(0, shaderPath.c_str());
-    if (crtShader.id == 0)
-        crtShader = LoadShader(0, "resources/shaders/crt.fsh");
+    Shader crtShader = LoadCrtShader();
+    const bool shaderOk = (crtShader.id > 0);
 
-    int resLoc  = GetShaderLocation(crtShader, "resolution");
-    int timeLoc = GetShaderLocation(crtShader, "time");
-    int tintLoc = GetShaderLocation(crtShader, "phosphorTint");
+    int resLoc  = shaderOk ? GetShaderLocation(crtShader, "resolution") : -1;
+    int timeLoc = shaderOk ? GetShaderLocation(crtShader, "time") : -1;
+    int tintLoc = shaderOk ? GetShaderLocation(crtShader, "phosphorTint") : -1;
 
     RenderTexture2D target = LoadRenderTexture(WINDOW_WIDTH, WINDOW_HEIGHT);
     float res[2] = { (float)WINDOW_WIDTH, (float)WINDOW_HEIGHT };
-    SetShaderValue(crtShader, resLoc, res, SHADER_UNIFORM_VEC2);
+    if (shaderOk)
+        SetShaderValue(crtShader, resLoc, res, SHADER_UNIFORM_VEC2);
 
     AddLogEntry("[SYSTEM] Dashboard ready. Press TAB to open menu.", CYAN_HIGHLIGHT);
+    if (!hasCustomFont)
+        AddLogEntry("[FONT] VGA.ttf missing, using default font", DIM_GREEN);
+
+    int framesDrawn = 0;
 
     // ── Main loop ─────────────────────────────────────────────────────────────
     while (!WindowShouldClose()) {
@@ -305,13 +327,15 @@ int main() {
         UpdateStats(dt);
 
         // ── Shader uniforms ───────────────────────────────────────────────
-        SetShaderValue(crtShader, timeLoc, &timeAccumulator, SHADER_UNIFORM_FLOAT);
-        float tint[3] = {
-            PALETTES[currentTheme].primary.r / 255.f,
-            PALETTES[currentTheme].primary.g / 255.f,
-            PALETTES[currentTheme].primary.b / 255.f
-        };
-        SetShaderValue(crtShader, tintLoc, tint, SHADER_UNIFORM_VEC3);
+        if (shaderOk) {
+            SetShaderValue(crtShader, timeLoc, &timeAccumulator, SHADER_UNIFORM_FLOAT);
+            float tint[3] = {
+                PALETTES[currentTheme].primary.r / 255.f,
+                PALETTES[currentTheme].primary.g / 255.f,
+                PALETTES[currentTheme].primary.b / 255.f
+            };
+            SetShaderValue(crtShader, tintLoc, tint, SHADER_UNIFORM_VEC3);
+        }
 
         // ── Render ────────────────────────────────────────────────────────
         BeginTextureMode(target);
@@ -326,7 +350,7 @@ int main() {
 
         BeginDrawing();
             ClearBackground(COLOR_BLACK);
-            BeginShaderMode(crtShader);
+            if (shaderOk) BeginShaderMode(crtShader);
             {
                 int sw = GetScreenWidth(), sh = GetScreenHeight();
                 Rectangle src = { 0, 0, (float)target.texture.width, (float)-target.texture.height };
@@ -337,15 +361,42 @@ int main() {
                                   WINDOW_WIDTH * scale, WINDOW_HEIGHT * scale };
                 DrawTexturePro(target.texture, src, dst, {0, 0}, 0.f, WHITE);
             }
-            EndShaderMode();
+            if (shaderOk) EndShaderMode();
         EndDrawing();
+
+        framesDrawn++;
+        if (cli.smoke && framesDrawn >= cli.smokeFrames) break;
+    }
+
+    int exitCode = 0;
+    if (cli.smoke) {
+        if (cli.screenshotPath) {
+            Image shot = LoadImageFromScreen();
+            ExportImage(shot, cli.screenshotPath);
+            UnloadImage(shot);
+        }
+        if (framesDrawn < cli.smokeFrames) {
+            std::fprintf(stderr, "RetroForge smoke: rendered %d/%d frames\n",
+                         framesDrawn, cli.smokeFrames);
+            exitCode = 1;
+        } else if (!shaderOk) {
+            std::fprintf(stderr, "RetroForge smoke: CRT shader failed to load\n");
+            exitCode = 1;
+        } else if (cli.requireVga && !hasCustomFont) {
+            std::fprintf(stderr, "RetroForge smoke: VGA.ttf did not load\n");
+            exitCode = 1;
+        } else {
+            std::printf("RetroForge smoke: ok frames=%d font=%s shader=ok\n",
+                        framesDrawn, hasCustomFont ? "vga" : "default");
+        }
+        if (stressState == StressTestState::RUNNING) StopStressTest();
     }
 
     // ── Cleanup ───────────────────────────────────────────────────────────────
     CleanupSystemMonitoring();
-    UnloadShader(crtShader);
+    if (shaderOk) UnloadShader(crtShader);
     UnloadRenderTexture(target);
-    if (hasCustomFont) UnloadFont(retroFont);
+    UnloadRetroFont();
     CloseWindow();
-    return 0;
+    return exitCode;
 }

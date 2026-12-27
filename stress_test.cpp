@@ -11,6 +11,7 @@ int             stressDurationSec = 30;
 
 static std::atomic<bool>  s_stop{false};
 static std::atomic<int>   s_threadsRunning{0};
+static std::atomic<bool>  s_coordinatorRunning{false};
 
 // Each worker spins doing volatile arithmetic to prevent compiler optimisation
 static void StressWorker(int durationMs) {
@@ -31,6 +32,7 @@ static void StressWorker(int durationMs) {
 }
 
 static void StressCoordinator(int durationSec) {
+    s_coordinatorRunning.store(true);
     int cores = (int)std::thread::hardware_concurrency();
     if (cores < 1) cores = 1;
 
@@ -56,12 +58,13 @@ static void StressCoordinator(int durationSec) {
     s_stop.store(true);
     for (auto& t : workers) t.join();
 
-    stressProgress = 1.f;
+    stressProgress = s_stop.load() ? stressProgress : 1.f;
     stressState    = StressTestState::DONE;
+    s_coordinatorRunning.store(false);
 }
 
 void StartStressTest(int durationSec) {
-    if (stressState == StressTestState::RUNNING) return;
+    if (stressState == StressTestState::RUNNING || s_coordinatorRunning.load()) return;
     stressDurationSec = durationSec;
     stressProgress    = 0.f;
     stressState       = StressTestState::RUNNING;
@@ -72,5 +75,4 @@ void StartStressTest(int durationSec) {
 void StopStressTest() {
     if (stressState != StressTestState::RUNNING) return;
     s_stop.store(true);
-    stressState = StressTestState::DONE;
 }

@@ -4,6 +4,7 @@
 #if !defined(_WIN32)
 
 #include "system_monitor.h"
+#include "metrics_parse.h"
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -72,14 +73,8 @@ static void SampleNetworkBytes(unsigned long long& bytesIn, unsigned long long& 
     std::string line;
     std::getline(f, line); std::getline(f, line); // skip 2 header lines
     while (std::getline(f, line)) {
-        auto colon = line.find(':');
-        if (colon == std::string::npos) continue;
-        std::string iface = line.substr(0, colon);
-        TrimStr(iface);
-        if (iface == "lo") continue;
-        std::istringstream ss(line.substr(colon + 1));
-        unsigned long long rb, rp, re, rr, rt, rm, rn, rc, tb;
-        ss >> rb >> rp >> re >> rr >> rt >> rm >> rn >> rc >> tb;
+        unsigned long long rb = 0, tb = 0;
+        if (!ParseNetDevLine(line, rb, tb)) continue;
         bytesIn  += rb;
         bytesOut += tb;
     }
@@ -117,19 +112,21 @@ void UpdateNetworkStats() {
 
 // ── CPU usage ─────────────────────────────────────────────────────────────────
 #if defined(__linux__)
-static unsigned long long cpuPrevIdle = 0, cpuPrevTotal = 0;
+static CpuTimes cpuPrevTimes;
+
+static std::string ReadFileText(const char* path) {
+    std::ifstream f(path);
+    std::ostringstream ss;
+    ss << f.rdbuf();
+    return ss.str();
+}
 
 void InitializeSystemMonitoring() {
     SampleNetworkBytes(netPrevBytesIn, netPrevBytesOut);
     netPrevTimeMs = NowMs();
-    // Prime CPU baseline
     std::ifstream f("/proc/stat");
     std::string line; std::getline(f, line);
-    std::istringstream ss(line.substr(5));
-    unsigned long long u, n, s, id, iow, irq, sirq;
-    ss >> u >> n >> s >> id >> iow >> irq >> sirq;
-    cpuPrevIdle  = id + iow;
-    cpuPrevTotal = u + n + s + id + iow + irq + sirq;
+    cpuPrevTimes = ParseProcStatCpuLine(line);
 }
 
 void CleanupSystemMonitoring() { netPrevTimeMs = 0; netDownKBps = netUpKBps = 0.f; }
@@ -137,26 +134,14 @@ void CleanupSystemMonitoring() { netPrevTimeMs = 0; netDownKBps = netUpKBps = 0.
 float GetRealCPUUsage() {
     std::ifstream f("/proc/stat");
     std::string line; std::getline(f, line);
-    std::istringstream ss(line.substr(5));
-    unsigned long long u, n, s, id, iow, irq, sirq;
-    ss >> u >> n >> s >> id >> iow >> irq >> sirq;
-    unsigned long long idle  = id + iow;
-    unsigned long long total = u + n + s + id + iow + irq + sirq;
-    unsigned long long dIdle  = idle  - cpuPrevIdle;
-    unsigned long long dTotal = total - cpuPrevTotal;
-    cpuPrevIdle = idle; cpuPrevTotal = total;
-    return dTotal > 0 ? (float)(dTotal - dIdle) * 100.f / (float)dTotal : 0.f;
+    CpuTimes cur = ParseProcStatCpuLine(line);
+    float usage = CpuUsageFromSamples(cpuPrevTimes, cur);
+    if (cur.valid) cpuPrevTimes = cur;
+    return usage;
 }
 
 float GetRealRAMUsage() {
-    std::ifstream f("/proc/meminfo");
-    unsigned long long total = 0, avail = 0;
-    std::string line;
-    while (std::getline(f, line)) {
-        if (line.rfind("MemTotal:", 0) == 0)     sscanf(line.c_str(), "MemTotal: %llu", &total);
-        if (line.rfind("MemAvailable:", 0) == 0) sscanf(line.c_str(), "MemAvailable: %llu", &avail);
-    }
-    return total > 0 ? (float)(total - avail) * 100.f / (float)total : 0.f;
+    return RamUsagePercent(ParseMemInfo(ReadFileText("/proc/meminfo")));
 }
 
 unsigned long long GetTotalRAM_MB() {
@@ -166,14 +151,8 @@ unsigned long long GetTotalRAM_MB() {
 
 unsigned long long GetUsedRAM_MB() {
     // Match GetRealRAMUsage(): MemAvailable is the usable free estimate.
-    std::ifstream f("/proc/meminfo");
-    unsigned long long total = 0, avail = 0;
-    std::string line;
-    while (std::getline(f, line)) {
-        if (line.rfind("MemTotal:", 0) == 0)     sscanf(line.c_str(), "MemTotal: %llu", &total);
-        if (line.rfind("MemAvailable:", 0) == 0) sscanf(line.c_str(), "MemAvailable: %llu", &avail);
-    }
-    if (total > 0) return (total - avail) / 1024;
+    MemInfoKb info = ParseMemInfo(ReadFileText("/proc/meminfo"));
+    if (info.valid) return UsedRamMb(info);
     struct sysinfo si; sysinfo(&si);
     return (unsigned long long)(si.totalram - si.freeram - si.bufferram) * si.mem_unit / (1024*1024);
 }
@@ -184,7 +163,8 @@ int GetProcessCount() {
     if (!d) return 0;
     struct dirent* e;
     while ((e = readdir(d))) {
-        if (e->d_type == DT_DIR && e->d_name[0] >= '1' && e->d_name[0] <= '9') count++;
+        // d_type can be DT_UNKNOWN on some filesystems, so key off the name.
+        if (e->d_name[0] >= '1' && e->d_name[0] <= '9') count++;
     }
     closedir(d);
     return count;
@@ -291,14 +271,12 @@ std::vector<DiskInfo> GetAllDrives() {
         std::istringstream ss(line);
         std::string dev, mnt, fstype;
         ss >> dev >> mnt >> fstype;
-        // Only show real block devices or common fs types
-        if (fstype == "tmpfs" || fstype == "devtmpfs" || fstype == "sysfs" ||
-            fstype == "proc"  || fstype == "cgroup"   || fstype == "devpts" ||
-            fstype == "securityfs" || fstype == "pstore" || fstype == "efivarfs" ||
-            fstype == "bpf"   || fstype == "tracefs"  || fstype == "debugfs" ||
-            fstype == "hugetlbfs" || fstype == "mqueue" || fstype == "fusectl" ||
-            fstype == "configfs" || fstype == "autofs" || fstype == "squashfs")
-            continue;
+        if (IsVirtualFilesystem(fstype)) continue;
+        bool duplicate = false;
+        for (const auto& existing : result) {
+            if (existing.mountPoint == mnt) { duplicate = true; break; }
+        }
+        if (duplicate) continue;
         struct statvfs st;
         if (statvfs(mnt.c_str(), &st) != 0 || st.f_blocks == 0) continue;
         DiskInfo d;
@@ -373,8 +351,10 @@ HardwareInfo GetHardwareInfo() {
             }
         }
     }
-    // GPU name from lspci (if available)
+    // GPU name from lspci, then the OpenGL renderer if pciutils is missing
     info.gpuName = ShellLine("lspci 2>/dev/null | grep -i 'vga\\|3d\\|display' | head -1 | sed 's/.*: //'");
+    if (info.gpuName.empty())
+        info.gpuName = ShellLine("glxinfo -B 2>/dev/null | grep 'OpenGL renderer string' | sed 's/.*: //'");
     // OS version
     info.osVersion = ShellLine("cat /etc/os-release 2>/dev/null | grep PRETTY_NAME | cut -d= -f2 | tr -d '\"'");
     if (info.osVersion.empty()) info.osVersion = ShellLine("uname -r");

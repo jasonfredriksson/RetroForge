@@ -1,0 +1,79 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build and display dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake git \
+            libgl1-mesa-dev libx11-dev libxrandr-dev libxi-dev \
+            libxinerama-dev libxcursor-dev libxkbcommon-dev \
+            xvfb
+
+      - name: Cache raylib
+        uses: actions/cache@v4
+        with:
+          path: build/_deps
+          key: linux-raylib-5.5-${{ hashFiles('CMakeLists.txt') }}
+
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build --config Release -j$(nproc)
+
+      - name: Unit tests
+        run: ctest --test-dir build --output-on-failure -R unit
+
+      - name: Headless smoke test
+        run: xvfb-run -a ./build/RetroForge --smoke --frames 60 --require-vga --screenshot /tmp/retroforge-smoke.png
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache raylib
+        uses: actions/cache@v4
+        with:
+          path: build/_deps
+          key: windows-raylib-5.5-${{ hashFiles('CMakeLists.txt') }}
+
+      - name: Configure
+        run: cmake -S . -B build -A x64
+
+      - name: Build
+        run: cmake --build build --config Release
+
+      - name: Unit tests
+        run: ctest --test-dir build -C Release --output-on-failure -R unit
+
+      - name: Install Mesa software OpenGL
+        # GitHub-hosted Windows runners have no GPU. The inbox opengl32.dll
+        # is a GL 1.1 stub, so raylib cannot create a context. Mesa llvmpipe
+        # provides a software OpenGL 3.3 implementation beside the exe.
+        shell: pwsh
+        run: |
+          $version = "26.3.3"
+          $url = "https://github.com/pal1000/mesa-dist-win/releases/download/$version/mesa3d-$version-release-msvc.7z"
+          curl.exe -fsSL -o mesa.7z $url
+          7z x mesa.7z -omesa | Out-Null
+          Copy-Item mesa\x64\opengl32.dll build\Release\ -Force
+          Copy-Item mesa\x64\libgallium_wgl.dll build\Release\ -Force -ErrorAction SilentlyContinue
+          Get-ChildItem mesa\x64\*.dll | ForEach-Object { Copy-Item $_.FullName build\Release\ -Force }
+
+      - name: Smoke test
+        env:
+          GALLIUM_DRIVER: llvmpipe
+        run: .\build\Release\RetroForge.exe --smoke --frames 60 --require-vga

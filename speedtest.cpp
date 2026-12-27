@@ -117,12 +117,14 @@ static void RunSpeedTestThread() {
     double elapsedSec = static_cast<double>(t1.QuadPart - t0.QuadPart) / freq.QuadPart;
     if (elapsedSec > 0.0 && totalRead > 0) {
         res.downloadMbps = static_cast<float>((totalRead * 8.0) / elapsedSec / 1e6);
+        // Upload is estimated: the Cloudflare endpoint used here is download-only.
         res.uploadMbps   = res.downloadMbps * 0.15f;
     }
     res.timestamp = MakeTimestamp();
     WinHttpCloseHandle(hReq); WinHttpCloseHandle(hConnect); WinHttpCloseHandle(hSession);
     speedTestResult = res; s_progress = 1.f;
-    speedTestState  = SpeedTestState::DONE; s_running = false;
+    speedTestState  = (totalRead > 0) ? SpeedTestState::DONE : SpeedTestState::FAILED;
+    s_running = false;
 }
 
 #else
@@ -201,12 +203,13 @@ static void RunSpeedTestThread() {
     if (elapsed > 0 && totalRead > 0) {
         double elapsedSec = elapsed / 1000.0;
         res.downloadMbps = (float)((totalRead * 8.0) / elapsedSec / 1e6);
+        // Upload is estimated: the Cloudflare endpoint used here is download-only.
         res.uploadMbps   = res.downloadMbps * 0.15f;
     }
     res.timestamp   = MakeTimestamp();
     speedTestResult = res;
     s_progress      = 1.f;
-    speedTestState  = SpeedTestState::DONE;
+    speedTestState  = (totalRead > 0) ? SpeedTestState::DONE : SpeedTestState::FAILED;
     s_running       = false;
 }
 #endif
@@ -221,6 +224,13 @@ void StartSpeedTest() {
     std::thread(RunSpeedTestThread).detach();
 }
 
+void PollSpeedTest() {
+    float p = s_progress.load();
+    if (p < 0.f) p = 0.f;
+    if (p > 1.f) p = 1.f;
+    speedTestProgress = p;
+}
+
 void SaveSpeedTestResult() {
     if (speedTestState != SpeedTestState::DONE) return;
     const char* appDir = GetApplicationDirectory();
@@ -230,7 +240,7 @@ void SaveSpeedTestResult() {
     f << "[" << speedTestResult.timestamp << "]"
       << "  Server: " << speedTestResult.server
       << "  DL: " << speedTestResult.downloadMbps << " Mbps"
-      << "  UL: ~" << speedTestResult.uploadMbps << " Mbps"
+      << "  UL: est. " << speedTestResult.uploadMbps << " Mbps"
       << "  Ping: " << speedTestResult.pingMs << " ms\n";
     speedTestLastSaved = speedTestResult;
     speedTestHasSaved  = true;
