@@ -1,4 +1,6 @@
 build/
+out/
+cmake-build-*/
 *.exe
 *.obj
 *.pdb
@@ -6,4 +8,6 @@ build/
 *.exp
 *.lib
 dashboard.cfg
+speedtest_results.txt
 .vs/
+.cache/
