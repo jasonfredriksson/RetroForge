@@ -32,7 +32,9 @@ ctest --test-dir build -C Release --output-on-failure -R unit
 
 `--smoke` opens a hidden window, loads the font and CRT shader, renders a
 fixed number of live-monitoring frames, and exits. That catches startup
-failures that unit tests cannot see.
+failures that unit tests cannot see. CI also passes `--require-vga` so a
+missing or unloadable `VGA.ttf` fails the job instead of silently using
+the fallback font.
 
 Linux CI runs the smoke test under Xvfb, a virtual framebuffer, because
 GitHub-hosted Linux runners have no physical display:

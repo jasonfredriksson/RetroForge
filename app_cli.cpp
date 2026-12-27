@@ -14,6 +14,8 @@ AppCli ParseAppCli(int argc, char** argv) {
             cli.smoke = true;
         } else if (std::strcmp(arg, "--live") == 0) {
             cli.live = true;
+        } else if (std::strcmp(arg, "--require-vga") == 0) {
+            cli.requireVga = true;
         } else if (std::strcmp(arg, "--frames") == 0 && i + 1 < argc) {
             cli.smokeFrames = std::atoi(argv[++i]);
             if (cli.smokeFrames < 1) cli.smokeFrames = 1;
@@ -35,5 +37,6 @@ void PrintAppHelp() {
         "  --smoke              Hidden-window smoke test, then exit\n"
         "  --frames N           Frames to render in smoke mode (default 45)\n"
         "  --screenshot PATH    Save a PNG of the last smoke frame\n"
+        "  --require-vga        Fail smoke mode if VGA.ttf did not load\n"
     );
 }

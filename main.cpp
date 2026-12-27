@@ -382,6 +382,9 @@ int main(int argc, char** argv) {
         } else if (!shaderOk) {
             std::fprintf(stderr, "RetroForge smoke: CRT shader failed to load\n");
             exitCode = 1;
+        } else if (cli.requireVga && !hasCustomFont) {
+            std::fprintf(stderr, "RetroForge smoke: VGA.ttf did not load\n");
+            exitCode = 1;
         } else {
             std::printf("RetroForge smoke: ok frames=%d font=%s shader=ok\n",
                         framesDrawn, hasCustomFont ? "vga" : "default");

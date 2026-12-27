@@ -186,13 +186,15 @@ static void TestCli() {
     char frames[] = "--frames";
     char n[] = "12";
     char live[] = "--live";
+    char requireVga[] = "--require-vga";
     char* argvHelp[] = {arg0, help};
     CHECK(ParseAppCli(2, argvHelp).help);
 
-    char* argvSmoke[] = {arg0, smoke, frames, n, live};
-    AppCli cli = ParseAppCli(5, argvSmoke);
+    char* argvSmoke[] = {arg0, smoke, frames, n, live, requireVga};
+    AppCli cli = ParseAppCli(6, argvSmoke);
     CHECK(cli.smoke);
     CHECK(cli.live);
+    CHECK(cli.requireVga);
     CHECK_EQ(cli.smokeFrames, 12);
 }
 

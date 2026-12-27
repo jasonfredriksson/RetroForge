@@ -143,7 +143,7 @@ On first launch, **ENTER** starts theme setup and **ESC** skips it.
 ```text
 RetroForge --help
 RetroForge --live
-RetroForge --smoke --frames 60
+RetroForge --smoke --frames 60 --require-vga
 ```
 
 `--smoke` is the headless/CI startup check. See [docs/TESTING.md](docs/TESTING.md).
@@ -158,7 +158,7 @@ This is a native desktop app, so the suite is C++ unit tests plus a hidden-windo
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 ctest --test-dir build --output-on-failure -R unit
-xvfb-run -a ./build/RetroForge --smoke --frames 60   # Linux without a display
+xvfb-run -a ./build/RetroForge --smoke --frames 60 --require-vga   # Linux without a display
 ```
 
 GitHub Actions builds and tests Windows and Linux on every push and pull request. Windows CI uses Mesa llvmpipe because hosted runners have no GPU.

@@ -35,7 +35,7 @@ jobs:
         run: ctest --test-dir build --output-on-failure -R unit
 
       - name: Headless smoke test
-        run: xvfb-run -a ./build/RetroForge --smoke --frames 60 --screenshot /tmp/retroforge-smoke.png
+        run: xvfb-run -a ./build/RetroForge --smoke --frames 60 --require-vga --screenshot /tmp/retroforge-smoke.png
 
   windows:
     runs-on: windows-latest
@@ -74,4 +74,4 @@ jobs:
       - name: Smoke test
         env:
           GALLIUM_DRIVER: llvmpipe
-        run: .\build\Release\RetroForge.exe --smoke --frames 60
+        run: .\build\Release\RetroForge.exe --smoke --frames 60 --require-vga
