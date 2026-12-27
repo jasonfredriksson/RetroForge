@@ -1,6 +1,7 @@
 #include "ui_menus.h"
 #include "dashboard.h"
 #include "theme.h"
+#include "ui_text.h"
 #include "raylib.h"
 #include <cmath>
 
@@ -28,21 +29,21 @@ void DrawOnboarding() {
     DrawRectangleLines(BX, BY, BW, BH, NT);
 
     if (onboardingStep == 0) {
-        DrawText("WELCOME TO RETROFORGE", BX + 80,  BY + 50,  28, NT);
-        DrawText("A customizable system monitoring terminal",  BX + 150, BY + 95,  16, NS);
+        DrawUiText("WELCOME TO RETROFORGE", BX + 80,  BY + 50,  28, NT);
+        DrawUiText("A customizable system monitoring terminal",  BX + 150, BY + 95,  16, NS);
         DrawLine(BX + 20, BY + 125, BX + BW - 20, BY + 125, {60, 60, 60, 255});
-        DrawText("- Real-time system monitoring (CPU, RAM, Disk)", BX + 60, BY + 145, 16, NS);
-        DrawText("- Customizable widgets",                         BX + 60, BY + 172, 16, NS);
-        DrawText("- Multiple color themes",                        BX + 60, BY + 199, 16, NS);
-        DrawText("- Embedded terminal",                            BX + 60, BY + 226, 16, NS);
-        DrawText("- Authentic CRT effects",                        BX + 60, BY + 253, 16, NS);
+        DrawUiText("- Real-time system monitoring (CPU, RAM, Disk)", BX + 60, BY + 145, 16, NS);
+        DrawUiText("- Customizable widgets",                         BX + 60, BY + 172, 16, NS);
+        DrawUiText("- Multiple color themes",                        BX + 60, BY + 199, 16, NS);
+        DrawUiText("- Embedded terminal",                            BX + 60, BY + 226, 16, NS);
+        DrawUiText("- Authentic CRT effects",                        BX + 60, BY + 253, 16, NS);
         DrawLine(BX + 20, BY + 290, BX + BW - 20, BY + 290, {60, 60, 60, 255});
-        DrawText("ENTER: customize your dashboard", BX + 240, BY + 320, 18, CU);
-        DrawText("ESC: skip and use defaults",       BX + 270, BY + 355, 15, NS);
+        DrawUiText("ENTER: customize your dashboard", BX + 240, BY + 320, 18, CU);
+        DrawUiText("ESC: skip and use defaults",       BX + 270, BY + 355, 15, NS);
     }
     else if (onboardingStep == 1) {
-        DrawText("SELECT YOUR COLOR THEME", BX + 220, BY + 40, 26, NT);
-        DrawText("Choose the CRT phosphor color that suits you", BX + 180, BY + 82, 15, NS);
+        DrawUiText("SELECT YOUR COLOR THEME", BX + 220, BY + 40, 26, NT);
+        DrawUiText("Choose the CRT phosphor color that suits you", BX + 180, BY + 82, 15, NS);
         DrawLine(BX + 20, BY + 112, BX + BW - 20, BY + 112, {60, 60, 60, 255});
 
         int ty = BY + 128;
@@ -50,8 +51,8 @@ void DrawOnboarding() {
             bool sel = (i == selectedTheme);
             if (sel) DrawRectangle(BX + 4, ty - 4, BW - 8, 42, {35, 35, 35, 255});
             if (sel)
-                DrawText(">", BX + 14, ty + 8, 18, CU);
-            DrawText(THEME_NAMES[i], BX + 40, ty + 6, 20, PALETTES[i].primary);
+                DrawUiText(">", BX + 14, ty + 8, 18, CU);
+            DrawUiText(THEME_NAMES[i], BX + 40, ty + 6, 20, PALETTES[i].primary);
             DrawRectangle(BX + 490, ty + 4, 28, 28, PALETTES[i].primary);
             DrawRectangle(BX + 526, ty + 4, 28, 28, PALETTES[i].secondary);
             DrawRectangle(BX + 562, ty + 4, 28, 28, PALETTES[i].accent);
@@ -59,7 +60,7 @@ void DrawOnboarding() {
         }
 
         DrawLine(BX + 20, BY + BH - 50, BX + BW - 20, BY + BH - 50, {60, 60, 60, 255});
-        DrawText("UP/DOWN navigate   ENTER select   ESC skip", BX + 190, BY + BH - 36, 14, NS);
+        DrawUiText("UP/DOWN navigate   ENTER select   ESC skip", BX + 190, BY + BH - 36, 14, NS);
     }
 }
 
@@ -80,17 +81,17 @@ void DrawColorMenu() {
 
     DrawRectangle(MX, MY, MW, MH, COLOR_BLACK);
     DrawRectangleLines(MX, MY, MW, MH, BD);
-    DrawText("COLOR THEME SELECTOR", MX + 140, MY + 18, 24, TT);
+    DrawUiText("COLOR THEME SELECTOR", MX + 140, MY + 18, 24, TT);
     DrawLine(MX + 10, MY + 52, MX + MW - 10, MY + 52, DIM_GREEN);
-    DrawText("UP/DOWN navigate   ENTER apply   ESC cancel", MX + 80, MY + MH - 28, 14, TX);
+    DrawUiText("UP/DOWN navigate   ENTER apply   ESC cancel", MX + 80, MY + MH - 28, 14, TX);
 
     int ty = MY + 66;
     for (int i = 0; i < THEME_COUNT; i++) {
         bool sel = (i == selectedTheme);
         if (sel) DrawRectangle(MX + 4, ty - 4, MW - 8, 42, ColorAlpha(GREEN_PHOSPHOR, 0.12f));
         if (sel)
-            DrawText(">", MX + 14, ty + 8, 18, CU);
-        DrawText(THEME_NAMES[i], MX + 40, ty + 6, 20, PALETTES[i].primary);
+            DrawUiText(">", MX + 14, ty + 8, 18, CU);
+        DrawUiText(THEME_NAMES[i], MX + 40, ty + 6, 20, PALETTES[i].primary);
         DrawRectangle(MX + 370, ty + 4, 28, 28, PALETTES[i].primary);
         DrawRectangle(MX + 406, ty + 4, 28, 28, PALETTES[i].secondary);
         DrawRectangle(MX + 442, ty + 4, 28, 28, PALETTES[i].accent);
@@ -98,7 +99,7 @@ void DrawColorMenu() {
         DrawRectangleLines(MX + 406, ty + 4, 28, 28, DIM_GREEN);
         DrawRectangleLines(MX + 442, ty + 4, 28, 28, DIM_GREEN);
         if (i == currentTheme)
-            DrawText("ACTIVE", MX + 490, ty + 10, 14, AMBER_PHOSPHOR);
+            DrawUiText("ACTIVE", MX + 490, ty + 10, 14, AMBER_PHOSPHOR);
         ty += 56;
     }
 }
@@ -122,9 +123,9 @@ void DrawWidgetMenu() {
 
     DrawRectangle(MX, MY, MW, MH, COLOR_BLACK);
     DrawRectangleLines(MX, MY, MW, MH, BD);
-    DrawText("WIDGET CUSTOMIZATION", MX + 20, MY + 16, 22, TT);
+    DrawUiText("WIDGET CUSTOMIZATION", MX + 20, MY + 16, 22, TT);
     DrawLine(MX + 10, MY + 48, MX + MW - 10, MY + 48, DIM_GREEN);
-    DrawText("UP/DOWN navigate   SPACE toggle   ESC close", MX + 20, MY + MH - 28, 13, TX);
+    DrawUiText("UP/DOWN navigate   SPACE toggle   ESC close", MX + 20, MY + MH - 28, 13, TX);
 
     bool* ws[WIDGET_COUNT];
     GetWidgetStates(ws);
@@ -134,9 +135,9 @@ void DrawWidgetMenu() {
         bool sel = (i == selectedWidget);
         if (sel) DrawRectangle(MX + 4, oy - 2, MW - 8, 32, ColorAlpha(GREEN_PHOSPHOR, 0.12f));
         if (sel)
-            DrawText(">", MX + 12, oy + 6, 16, CU);
-        DrawText(WIDGET_NAMES[i], MX + 36, oy + 4, 17, sel ? CYAN_HIGHLIGHT : TT);
-        DrawText(*ws[i] ? "[ON]" : "[OFF]", MX + MW - 70, oy + 6, 16, *ws[i] ? ON : OF);
+            DrawUiText(">", MX + 12, oy + 6, 16, CU);
+        DrawUiText(WIDGET_NAMES[i], MX + 36, oy + 4, 17, sel ? CYAN_HIGHLIGHT : TT);
+        DrawUiText(*ws[i] ? "[ON]" : "[OFF]", MX + MW - 70, oy + 6, 16, *ws[i] ? ON : OF);
         oy += 36;
     }
 }

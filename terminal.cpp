@@ -1,18 +1,15 @@
 #include "terminal.h"
 #include "theme.h"
 #include "dashboard.h"
+#include "ui_text.h"
+#include "format.h"
 #include "raylib.h"
 #include <cstdio>
 #include <cmath>
 #include <string>
 
 static std::string EllipsizeTerm(const std::string& text, int fontSize, int maxWidth) {
-    if (maxWidth <= 0) return "";
-    if (MeasureText(text.c_str(), fontSize) <= maxWidth) return text;
-    std::string clipped = text;
-    while (!clipped.empty() && MeasureText((clipped + "...").c_str(), fontSize) > maxWidth)
-        clipped.pop_back();
-    return clipped.empty() ? "..." : clipped + "...";
+    return EllipsizeToWidth(text, fontSize, maxWidth, MeasureUiText);
 }
 
 bool showTerminal = false;
@@ -121,24 +118,24 @@ void DrawTerminal() {
         bool active = (i == activeTab);
         DrawRectangle(tx, TY, TAB_W, TAB_H - 1, active ? Color{28, 28, 28, 255} : Color{12, 12, 12, 255});
         if (active) DrawRectangle(tx, TY, TAB_W, 2, GREEN_PHOSPHOR);
-        DrawText(tabs[i].name.c_str(), tx + 8, TY + 7, 13, active ? GREEN_PHOSPHOR : DIM_GREEN);
+        DrawUiText(tabs[i].name.c_str(), tx + 8, TY + 7, 13, active ? GREEN_PHOSPHOR : DIM_GREEN);
         // Close button [x]
         if (tabCount > 1) {
-            DrawText("x", tx + TAB_W - 16, TY + 7, 13, active ? AMBER_PHOSPHOR : DIM_GREEN);
+            DrawUiText("x", tx + TAB_W - 16, TY + 7, 13, active ? AMBER_PHOSPHOR : DIM_GREEN);
         }
     }
 
     const int tabsRight = TX + tabCount * (TAB_W + 2) + 8;
     const int cwdMaxW = 220;
     std::string cwdLabel = EllipsizeTerm(t.cwd, 12, cwdMaxW);
-    int cwdW = MeasureText(cwdLabel.c_str(), 12);
+    int cwdW = MeasureUiText(cwdLabel.c_str(), 12);
     int cwdX = TX + TW - cwdW - 8;
-    DrawText(cwdLabel.c_str(), cwdX, TY + 8, 12, DIM_GREEN);
+    DrawUiText(cwdLabel.c_str(), cwdX, TY + 8, 12, DIM_GREEN);
 
     const char* hint = "Ctrl+T: new  Ctrl+W: close  Ctrl+Tab: switch  ESC: hide";
-    int hintW = MeasureText(hint, 11);
+    int hintW = MeasureUiText(hint, 11);
     if (tabsRight + hintW + 12 < cwdX)
-        DrawText(hint, tabsRight, TY + 8, 11, DIM_GREEN);
+        DrawUiText(hint, tabsRight, TY + 8, 11, DIM_GREEN);
 
     // ── Output area ───────────────────────────────────────────────────────────
     int lineH    = 16;
@@ -155,7 +152,7 @@ void DrawTerminal() {
         else if (i < 2)
             c = DIM_GREEN;
         std::string line = EllipsizeTerm(t.output[i], 14, TW - 16);
-        DrawText(line.c_str(), TX + 8, outY, 14, c);
+        DrawUiText(line.c_str(), TX + 8, outY, 14, c);
         outY += lineH;
     }
 
@@ -165,12 +162,12 @@ void DrawTerminal() {
     DrawLine(TX, inputY, TX + TW, inputY, DIM_GREEN);
     std::string prompt = t.cwd + " $ " + t.input;
     std::string visiblePrompt = EllipsizeTerm(prompt, 16, TW - 28);
-    DrawText(visiblePrompt.c_str(), TX + 8, inputY + 8, 16, GREEN_PHOSPHOR);
+    DrawUiText(visiblePrompt.c_str(), TX + 8, inputY + 8, 16, GREEN_PHOSPHOR);
 
     // Blinking cursor
     termCursorBlink += GetFrameTime() * 2.f;
     if (fmod(termCursorBlink, 1.f) < 0.5f) {
-        int cx = TX + 8 + MeasureText(visiblePrompt.c_str(), 16);
+        int cx = TX + 8 + MeasureUiText(visiblePrompt.c_str(), 16);
         if (cx > TX + TW - 18) cx = TX + TW - 18;
         DrawRectangle(cx, inputY + 6, 10, 20, GREEN_PHOSPHOR);
     }
