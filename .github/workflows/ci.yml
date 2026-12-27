@@ -36,6 +36,9 @@ jobs:
       - name: Unit tests
         run: ctest --test-dir build --output-on-failure -R unit
 
+      - name: README documentation check
+        run: ctest --test-dir build --output-on-failure -R docs
+
       - name: Headless smoke test
         run: xvfb-run -a ./build/RetroForge --smoke --frames 60 --require-vga --screenshot /tmp/retroforge-smoke.png
 
@@ -58,6 +61,9 @@ jobs:
 
       - name: Unit tests
         run: ctest --test-dir build -C Release --output-on-failure -R unit
+
+      - name: README documentation check
+        run: ctest --test-dir build -C Release --output-on-failure -R docs
 
       - name: Install Mesa software OpenGL
         # GitHub-hosted Windows runners have no GPU. The inbox opengl32.dll

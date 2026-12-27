@@ -22,10 +22,17 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
+CTest also runs a `docs` check that confirms every `screenshots/*.png` path in the README exists, that the speed-test caption mentions estimated upload, and that the bundled VGA font is present.
+
+```bash
+ctest --test-dir build --output-on-failure -R docs
+```
+
 On Windows with Visual Studio generators:
 
 ```cmd
 ctest --test-dir build -C Release --output-on-failure -R unit
+ctest --test-dir build -C Release --output-on-failure -R docs
 ```
 
 ## Smoke test

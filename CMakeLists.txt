@@ -102,4 +102,7 @@ if(RETROFORGE_BUILD_TESTS)
     )
     target_include_directories(retroforge_tests PRIVATE ${CMAKE_SOURCE_DIR})
     add_test(NAME unit COMMAND retroforge_tests)
+    add_test(NAME docs COMMAND ${CMAKE_COMMAND}
+        -DRETROFORGE_SOURCE_DIR=${CMAKE_SOURCE_DIR}
+        -P ${CMAKE_SOURCE_DIR}/tests/check_readme.cmake)
 endif()

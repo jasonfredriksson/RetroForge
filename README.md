@@ -9,13 +9,13 @@ A retro CRT-style system monitoring dashboard built with C++ and raylib. Green-p
 | ![Dashboard](screenshots/Print1.png) | ![Control Panel](screenshots/print2.png) |
 | *Live dashboard — real-time CPU, RAM, disk, network and system log* | *Control panel menu overlay* |
 | ![Network Diagnostics](screenshots/print3.png) | ![Speed Test](screenshots/print4.png) |
-| *Network diagnostics — all adapters with live traffic* | *Speed test complete — download, upload and ping results* |
+| *Network diagnostics — all adapters with live traffic* | *Speed test complete — measured download and ping, estimated upload* |
 | ![System Info](screenshots/print5.png) | ![Widget Customization](screenshots/print6.png) |
 | *System information — CPU, RAM, GPU, storage and OS details* | *Widget customization — toggle any panel on or off* |
 | ![Color Themes](screenshots/print7.png) | ![Terminal](screenshots/print8.png) |
 | *Color theme selector — Green Phosphor, Amber, Cyan, White, Red Alert* | *Embedded multi-tab terminal* |
 
-The screenshots above were captured before the VGA font landed in the tree. Current builds draw with `resources/fonts/VGA.ttf` when that file is present.
+These screenshots were captured from a current live build with `resources/fonts/VGA.ttf` and the CRT shader loaded.
 
 ---
 
@@ -29,7 +29,7 @@ The screenshots above were captured before the VGA font landed in the tree. Curr
 ### System Monitoring
 - **Live CPU, RAM, and disk usage** from Windows, Linux, and macOS APIs
 - **Multi-drive disk monitoring**
-- **Network throughput** in KB/s or MB/s
+- **Network throughput** in KB/s or MB/s, sampled live in both simulated and live modes
 - **Process count, hostname, and uptime**
 - **Simulated mode** for demo use; CPU and RAM stay gated until live monitoring is enabled
 
@@ -66,7 +66,7 @@ There is no published GitHub Release yet. Build from source using the steps belo
 - CMake 3.16+
 - C++17 compiler (MSVC 2019+, GCC 10+, Clang 12+)
 - raylib 5.x, **or** network access so CMake can fetch raylib 5.5 automatically
-- On Linux: OpenGL / X11 development packages (`libgl1-mesa-dev`, `libx11-dev`, `libxrandr-dev`, `libxi-dev`, `libxinerama-dev`, `libxcursor-dev`)
+- On Linux: OpenGL / X11 development packages (`libgl1-mesa-dev`, `libx11-dev`, `libxrandr-dev`, `libxi-dev`, `libxinerama-dev`, `libxcursor-dev`, `libxkbcommon-dev`)
 
 ### Windows
 
@@ -95,7 +95,7 @@ Keep `resources\` next to `RetroForge.exe`. The build copies that folder automat
 ```bash
 sudo apt-get install -y cmake g++ \
   libgl1-mesa-dev libx11-dev libxrandr-dev libxi-dev \
-  libxinerama-dev libxcursor-dev
+  libxinerama-dev libxcursor-dev libxkbcommon-dev
 
 mkdir build && cd build
 cmake .. -DCMAKE_BUILD_TYPE=Release
@@ -144,9 +144,10 @@ On first launch, **ENTER** starts theme setup and **ESC** skips it.
 RetroForge --help
 RetroForge --live
 RetroForge --smoke --frames 60 --require-vga
+RetroForge --smoke --frames 60 --screenshot smoke.png
 ```
 
-`--smoke` is the headless/CI startup check. See [docs/TESTING.md](docs/TESTING.md).
+`--smoke` is the headless/CI startup check. `--require-vga` fails that check if `VGA.ttf` did not load. See [docs/TESTING.md](docs/TESTING.md).
 
 ---
 
@@ -158,6 +159,7 @@ This is a native desktop app, so the suite is C++ unit tests plus a hidden-windo
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 ctest --test-dir build --output-on-failure -R unit
+ctest --test-dir build --output-on-failure -R docs
 xvfb-run -a ./build/RetroForge --smoke --frames 60 --require-vga   # Linux without a display
 ```
 
@@ -187,7 +189,9 @@ RetroForge/
 ├── theme.cpp / .h            # Color themes
 ├── app_cli.cpp / .h          # Command-line flags
 ├── tests/test_main.cpp       # Unit tests
+├── tests/check_readme.cmake  # README image and caption check
 ├── docs/TESTING.md           # Test strategy
+├── screenshots/              # README gallery captures
 ├── CMakeLists.txt
 └── resources/
     ├── shaders/crt.fsh
