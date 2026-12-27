@@ -1,6 +1,6 @@
 # RetroForge
 
-A retro CRT-style system monitoring dashboard built with C++ and raylib. Authentic green-phosphor aesthetics, real-time system metrics, an embedded terminal, network diagnostics, anomaly detection, and a CPU stress tester — all wrapped in a self-contained single executable.
+A retro CRT-style system monitoring dashboard built with C++ and raylib. Green-phosphor visuals, live system metrics, an embedded terminal, network diagnostics, anomaly detection, and a CPU stress tester in a single desktop executable.
 
 ## Screenshots
 
@@ -15,52 +15,48 @@ A retro CRT-style system monitoring dashboard built with C++ and raylib. Authent
 | ![Color Themes](screenshots/print7.png) | ![Terminal](screenshots/print8.png) |
 | *Color theme selector — Green Phosphor, Amber, Cyan, White, Red Alert* | *Embedded multi-tab terminal* |
 
+The screenshots above were captured before the VGA font landed in the tree. Current builds draw with `resources/fonts/VGA.ttf` when that file is present.
+
 ---
 
 ## Features
 
 ### Visuals
-- **Authentic CRT shader** — scanlines, barrel distortion, phosphor glow, vignette, and subtle flicker
-- **Multiple color themes** — Green Phosphor, Amber, White, Cyan, Red, and more
-- **VGA retro font** support with automatic fallback
+- **CRT shader** — scanlines, barrel distortion, phosphor glow, vignette, and subtle flicker
+- **Color themes** — Green Phosphor, Amber, White, Cyan, Red Alert
+- **VGA font** — PxPlus IBM VGA 8x16, with automatic fallback to raylib's default font
 
 ### System Monitoring
-- **Live CPU, RAM, and Disk usage** — real Windows/Linux/macOS API data
-- **Multi-drive disk monitoring** — all mounted drives with usage bars
-- **Real-time network speed** — download and upload in KB/s or MB/s, auto-scaled
-- **Process count and system uptime**
-- **Computer name display**
-- **Simulated mode** — smooth animated fake data for demo/screensaver use
+- **Live CPU, RAM, and disk usage** from Windows, Linux, and macOS APIs
+- **Multi-drive disk monitoring**
+- **Network throughput** in KB/s or MB/s
+- **Process count, hostname, and uptime**
+- **Simulated mode** for demo use; CPU and RAM stay gated until live monitoring is enabled
 
 ### Anomaly Detector
-Watches live metrics and triggers a red flashing alert when:
+Watches live metrics and raises a red alert when:
 - **CPU** stays above 90% for 3+ consecutive seconds
 - **RAM** exceeds 95%
 - **Network** spikes 10× its 30-second rolling baseline
 
-All anomaly events are logged with timestamps in the system log.
-
 ### CPU Stress Test
-Press **F5** (in live monitoring mode) to peg all CPU cores for 30 seconds. Watch the anomaly detector trigger in real time. Press **F5** again to stop early. Progress shown in the bottom bar.
+Press **F5** in live monitoring mode to load every CPU core for 30 seconds. Press **F5** again to stop early.
 
 ### Network Diagnostics
-Built-in internet speed test against `speed.cloudflare.com`. Results saved to `speedtest_results.txt`.
-
-### System Information
-Full hardware and OS info panel — CPU name, core count, RAM, OS version, hostname.
+Internet speed test against `speed.cloudflare.com`. Download and ping are measured; upload is estimated from the download result. Press **S** to append a line to `speedtest_results.txt`.
 
 ### Embedded Terminal
-Multi-tab terminal (up to 4 tabs) running native shell commands. Supports `cd` for directory navigation.
-> **Note:** Use simple one-shot commands (`dir`, `ping`, `ipconfig`, `ls`). Interactive programs (`python`, `ssh`, etc.) are not supported.
+Multi-tab terminal (up to 4 tabs) for simple one-shot commands. `cd` changes the tab directory.
+> Interactive programs (`python`, `ssh`, and similar) are not supported.
 
 ### Customizable Widgets
-Toggle any widget on/off from the Customize menu. Settings persist across sessions via `dashboard.cfg`.
+Toggle panels from the Customize menu. Settings persist in `dashboard.cfg` next to the executable.
 
 ---
 
 ## Download
 
-**Windows users:** grab the latest release from the [Releases](../../releases) page. It's a single `.zip` — no installer, no runtime required. Just unzip and run `RetroForge.exe`.
+There is no published GitHub Release yet. Build from source using the steps below. Windows is the primary desktop target; Linux and macOS are supported from the same tree.
 
 ---
 
@@ -69,44 +65,53 @@ Toggle any widget on/off from the Customize menu. Settings persist across sessio
 ### Requirements
 - CMake 3.16+
 - C++17 compiler (MSVC 2019+, GCC 10+, Clang 12+)
-- [vcpkg](https://github.com/microsoft/vcpkg)
+- raylib 5.x, **or** network access so CMake can fetch raylib 5.5 automatically
+- On Linux: OpenGL / X11 development packages (`libgl1-mesa-dev`, `libx11-dev`, `libxrandr-dev`, `libxi-dev`, `libxinerama-dev`, `libxcursor-dev`)
 
-### Windows (self-contained static build)
+### Windows
+
+```cmd
+mkdir build
+cd build
+cmake .. -A x64
+cmake --build . --config Release
+.\Release\RetroForge.exe
+```
+
+A static vcpkg build still works if you prefer it:
 
 ```cmd
 vcpkg install raylib:x64-windows-static
-
-mkdir build && cd build
-cmake .. ^
+cmake .. -A x64 ^
   -DVCPKG_TARGET_TRIPLET=x64-windows-static ^
-  -DCMAKE_TOOLCHAIN_FILE=C:\vcpkg\scripts\buildsystems\vcpkg.cmake ^
-  -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded ^
-  -G "Visual Studio 16 2019" -A x64
+  -DCMAKE_TOOLCHAIN_FILE=C:\vcpkg\scripts\buildsystems\vcpkg.cmake
 cmake --build . --config Release
 ```
 
-Output: `build/Release/RetroForge.exe` — no DLL dependencies.
+Keep `resources\` next to `RetroForge.exe`. The build copies that folder automatically.
 
 ### Linux
 
 ```bash
-sudo apt install libraylib-dev   # Ubuntu/Debian
-# or: sudo pacman -S raylib      # Arch
+sudo apt-get install -y cmake g++ \
+  libgl1-mesa-dev libx11-dev libxrandr-dev libxi-dev \
+  libxinerama-dev libxcursor-dev
 
 mkdir build && cd build
-cmake ..
-make -j$(nproc)
+cmake .. -DCMAKE_BUILD_TYPE=Release
+cmake --build . -j$(nproc)
 ./RetroForge
 ```
+
+If `libraylib-dev` is installed, CMake uses it. Otherwise the first configure downloads raylib 5.5.
 
 ### macOS
 
 ```bash
-brew install raylib
-
+brew install cmake
 mkdir build && cd build
-cmake ..
-make -j$(sysctl -n hw.logicalcpu)
+cmake .. -DCMAKE_BUILD_TYPE=Release
+cmake --build . -j$(sysctl -n hw.logicalcpu)
 ./RetroForge
 ```
 
@@ -120,10 +125,43 @@ make -j$(sysctl -n hw.logicalcpu)
 | `↑ / ↓` | Navigate menu |
 | `ENTER` | Select menu item |
 | `ESC` | Back / close overlay |
+| `SPACE` | Toggle the selected widget |
 | `F5` | Start / stop CPU stress test (live mode only) |
+| `F11` | Toggle borderless fullscreen |
+| `Ctrl+Esc` | Quit |
 | `Ctrl+T` | New terminal tab |
 | `Ctrl+W` | Close terminal tab |
 | `Ctrl+Tab` | Switch terminal tab |
+| `S` | Save the last speed-test result |
+
+On first launch, **ENTER** starts theme setup and **ESC** skips it.
+
+---
+
+## Command line
+
+```text
+RetroForge --help
+RetroForge --live
+RetroForge --smoke --frames 60
+```
+
+`--smoke` is the headless/CI startup check. See [docs/TESTING.md](docs/TESTING.md).
+
+---
+
+## Testing
+
+This is a native desktop app, so the suite is C++ unit tests plus a hidden-window smoke test. Playwright is not used because there is no web component.
+
+```bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+ctest --test-dir build --output-on-failure -R unit
+xvfb-run -a ./build/RetroForge --smoke --frames 60   # Linux without a display
+```
+
+GitHub Actions builds and tests Windows and Linux on every push and pull request.
 
 ---
 
@@ -131,22 +169,39 @@ make -j$(sysctl -n hw.logicalcpu)
 
 ```
 RetroForge/
-├── main.cpp                  # Entry point, input handling, game loop
-├── dashboard.cpp / .h        # Widget rendering, stats update, anomaly detection
+├── main.cpp                  # Entry point, input, smoke-test mode
+├── dashboard.cpp / .h        # Widget rendering, stats, anomaly detection
 ├── ui_menus.cpp / .h         # Onboarding, color theme, widget menus
-├── system_monitor.cpp        # Windows system metrics (CPU, RAM, Disk, Net)
-├── system_monitor_posix.cpp  # Linux/macOS system metrics
-├── system_monitor.h          # Shared interface
-├── speedtest.cpp / .h        # Internet speed test (Cloudflare)
-├── stress_test.cpp / .h      # CPU stress test (all cores)
-├── terminal.cpp / .h         # Multi-tab embedded terminal
-├── theme.cpp / .h            # Color theme definitions
-├── config.cpp / .h           # Settings persistence (dashboard.cfg)
+├── ui_text.cpp / .h          # Font-aware Draw/Measure helpers
+├── resources.cpp / .h        # Font, shader, and resource path loading
+├── format.cpp / .h           # Display formatting helpers
+├── anomaly.cpp / .h          # Anomaly rules
+├── config.cpp / .h           # Settings persistence
+├── config_io.cpp / .h        # dashboard.cfg parse / serialize
+├── metrics_parse.cpp / .h    # Linux /proc parsers
+├── system_monitor.cpp        # Windows metrics
+├── system_monitor_posix.cpp  # Linux/macOS metrics
+├── speedtest.cpp / .h        # Internet speed test
+├── stress_test.cpp / .h      # CPU stress test
+├── terminal.cpp / .h         # Multi-tab terminal
+├── theme.cpp / .h            # Color themes
+├── app_cli.cpp / .h          # Command-line flags
+├── tests/test_main.cpp       # Unit tests
+├── docs/TESTING.md           # Test strategy
 ├── CMakeLists.txt
 └── resources/
-    ├── shaders/crt.fsh       # CRT post-processing fragment shader
-    └── fonts/VGA.ttf         # Optional VGA retro font
+    ├── shaders/crt.fsh
+    └── fonts/
+        ├── VGA.ttf           # PxPlus IBM VGA 8x16
+        ├── FONT-NOTICE.txt
+        └── FONT-LICENSE.txt
 ```
+
+---
+
+## Font license
+
+`VGA.ttf` is PxPlus IBM VGA 8x16 from The Ultimate Oldschool PC Font Pack by VileR, licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). See `resources/fonts/FONT-NOTICE.txt`. If the file is missing, RetroForge falls back to the default raylib font.
 
 ---
 
